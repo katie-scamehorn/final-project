@@ -24,16 +24,16 @@ import seaborn as sns
 import matplotlib.pyplot as plt
 
 # Import chi2 statistical test library from scipy
-~ code ~
+from scipy.stats import chi2_contingency
 
 # IPython display utilities for better formatted output
-~ code ~
+from IPython.display import display, Markdown
 
 # Set a random seed for reproducibility
-~ code ~
+np.random.seed(42)
 
 # Set default seaborn context (bigger fonts)
-~ code ~
+sns.set_context('talk')
 ```
 
 Data for this analysis comes from the TidyTuesday project [@tidytuesday2019seattlepets]. The following code loads the Seattle pets dataset from the tidy tuesday repository using a common pattern that involves saving the web address (component parts) as Python strings. The Python strings then pass into `pd.read_csv()` with the `+` operator to concatenate the strings and create the full URL. The `pd.read_csv()` function downloads and reads the data into a pandas DataFrame.
@@ -49,22 +49,22 @@ path = "/rfordatascience/tidytuesday/main/data/2019/2019-03-26/"
 fname = "seattle_pets.csv"
 
 # Read data into a pandas DataFrame
-~ code ~
+df = pd.read_csv(web + path + fname)
 
 # Keep observations where species is Cat or Dog
-~ code ~
+df = df[df["species"].isin(["Cat", "Dog"])]
 
 # Keep only the columns of interest ('license_issue_date', 'species')
-~ code ~
+df = df[["license_issue_date", "species"]]
 
 # Remove rows with missing data
-~ code ~
+df.dropna()
 
 # Extract 10% of the total data for faster processing
-~ code ~
+df = df.sample(frac=0.1)
 
 # Report the number of observations and columns.
-~ code ~
+obs, cols = df.shape
 ```
 
 These data contain `{python} f"{obs:,}"` observations and `{python} cols` columns. Using the `sample()` method, we inspect a random sample of the data to see the structure of the dataset. Viewing a sample of the data can help identify potential issues with the data and provide insight into the data types of each column, the range of values, and other characteristics.
@@ -75,7 +75,7 @@ These data contain `{python} f"{obs:,}"` observations and `{python} cols` column
 #| tbl-summary: "Random sample of 3 observations from the Seattle pets dataset."
 
 # Review a sample of the data
-~ code ~
+display(Markdown(df.sample(3).to_markdown(index = False)))
 ```
 
 A common pattern when working with data in Python, a Quarto document, or a Jupyter notebook is to create a "data dictionary" that describes the variables in the dataset. This dictionary is useful for understanding the data and for documentation purposes. Here the code creates that dictionary and then uses Pandas to render a table that operates as a data dictionary for readers.
@@ -92,7 +92,7 @@ data_dict = {
     'Unique license number', 'Name of the pet', 'Species of the pet', 'Primary breed of the pet']}
 
 # Use display(Markdown()) to render the table in the output
-~ code ~
+display(Markdown(pd.DataFrame(data_dict).to_markdown(index=False)))
 ```
 
 To create @tbl-data-dictionary, we use the `pd.DataFrame()` function to create a DataFrame from the `data_dict` dictionary. Each key (`Variable Names` and `Definition`) becomes a column name, while each value (a list of variables for `Variable Names` and a list of definitions for `Definition`) becomes the 'data' or 'information' in each row for each column.
@@ -123,27 +123,30 @@ Finally, turning to `pd.crosstab()` we create a tally of adoptions by month and 
 #| tbl-summary: "Adoptions by month and species."
 
 # Derive calendar month from license_issue_date (using list comprehension)
-~ code ~
+df['month'] = [x.split(' ')[0] for x in df['license_issue_date']]
 
 # Remap month names to abbreviations with number
-df['month'] = df['month'].map({'January': '01 Jan', 'February': '02 Feb', 
-    'March': '03 Mar', 'April': '04 Apr', 'May': '05 May', 'June': '06 Jun', 
-    'July': '07 Jul', 'August': '08 Aug', 'September': '09 Sep', 'October': 
+df['month'] = df['month'].map({'January': '01 Jan', 'February': '02 Feb',
+    'March': '03 Mar', 'April': '04 Apr', 'May': '05 May', 'June': '06 Jun',
+    'July': '07 Jul', 'August': '08 Aug', 'September': '09 Sep', 'October':
     '10 Oct', 'November': '11 Nov', 'December': '12 Dec'})
 
 # Inspect results: Create crosstab of adoptions by month and species
-~ code ~
+adoption_counts = pd.crosstab(df['month'], df ['species'])
+
 # Create a copy with the _tbl suffix for display purposes
 adoption_counts_tbl = adoption_counts.copy()
+
 # Add a total column for all adoptions to the display (_tbl) table
-~ code ~
+adoption_counts_tbl['total'] = adoption_counts_tbl.sum(axis=1)
+
 # Use display(Markdown()) to render the table in the output
-~ code ~
+display(Markdown(adoption_counts_tbl.to_markdown()))
 ```
 
 ## Data Exploration
 
-As there are `{python} ~ code ~` observations and `{python} ~ code ~` columns, we take a look at the data to better understand it. 
+As there are `{python} f"{df.shape[0]}"` observations and `{python} f"{df.shape[1]}"` columns, we take a look at the data to better understand it.
 
 ```{python}
 #| label: tbl-sample-data-b
@@ -151,8 +154,7 @@ As there are `{python} ~ code ~` observations and `{python} ~ code ~` columns, w
 #| tbl-summary: "Random sample of 3 observations from the Seattle pets dataset."
 
 # Review a sample of the data
-~ code ~ (one line of code with one line of continuation)
-~ code ~ 
+display(Markdown(df[["license_issue_date", "species"]].sample(3).to_markdown(index=False)))
 ```
 
 The first column, `{python} df.columns[0]`, describes the date the pet was adopted. The second column, `{python} df.columns[1]`, contains the species of the pet, which is either "Cat" or "Dog". @tbl-sample-data-b shows a random sample of the data while overall the earliest date in this column is `{python} pd.to_datetime(df['license_issue_date']).min().strftime('%B %d, %Y')` and the latest date is `{python} pd.to_datetime(df['license_issue_date']).max().strftime('%B %d, %Y')`. There are `{python} f"{df['species'].value_counts()['Cat']:,}"` cats and `{python} f"{df['species'].value_counts()['Dog']:,}"` dogs in the dataset.
@@ -168,11 +170,11 @@ In @fig-adoptions-by-month we show the number of cats and dogs adopted each mont
 #| fig-cap: "Adoptions by month and species."
 
 # Instantiate the fig and ax objects with a figsize of 7in wide by 3in tall
-~ code ~
+fig, ax = plt.subplots(figsize= (7,3))
 
 # Create the lineplot with Seaborn
-~ code ~ (one line of code with one line of continuation)
-~ code ~
+sns.lineplot(data= adoption_counts_tbl, x = "month", y = "Cat", label = "Cat", ax = ax, marker = 'o', linestyle = '--')
+sns.lineplot(data= adoption_counts_tbl, x = "month", y = "Dog", label = "Dog", ax = ax, marker = 's', linestyle = ':')
 
 # Customize the plot
 ax.set_xlabel('')
@@ -186,7 +188,6 @@ sns.move_legend(ax, 'lower right', ncol=2, title=None)
 
 # Rotate the x-axis labels 45 degrees for better readability
 _ = ax.set_xticklabels(adoption_counts.index, rotation=45, ha='right')
-
 ```
 
 # Analysis + Results
@@ -213,7 +214,7 @@ To build output that updates automatically when the data change, we use Python c
 
 ```{python}
 # Perform chi-square test of independence
-~ code ~
+chi2, p_value, dof, expected = chi2_contingency(pd.crosstab(df['species'],df['month']))
 
 if p_value >= 0.05:
     nhst_result = """This p-value is greater than the conventional 
@@ -231,7 +232,7 @@ else:
     """.replace("\n", " ")
 ```
 
-The chi-square test of independence yields a test statistic of `{python} ~ code ~` with `{python} ~ code ~` degrees of freedom and a p-value of `{python} ~ code ~`. `{python} ~ code ~`
+The chi-square test of independence yields a test statistic of `{python} f"{chi2:.4f}"` with `{python} f"{dof}"` degrees of freedom and a p-value of `{python} f"{p_value:.4f}"`. `{python} f"{nhst_result}"`
 
 # Discussion
 
@@ -241,15 +242,22 @@ To further develop the discussion and narrative first extract the key values we 
 # Pull values used in the discussion text from the analysis above
 
 # Calculate totals
-~ code ~
+totals = adoption_counts_tbl['total'].sum(axis = 0)
 # Calculate cat percentage
-~ code ~
+adoption_counts_tbl['cat_pct'] = (adoption_counts_tbl['Cat']/adoption_counts_tbl['total']) * 100
 # Find busiest and quietest months
-~ code ~
-~ code ~
+busiest = adoption_counts_tbl['total'].idxmax()
+busiest_n = f"{adoption_counts_tbl['total'].max():,}"
+
+quietest = adoption_counts_tbl['total'].idxmin()
+quietest_n = f"{adoption_counts_tbl['total'].min():,}"
+
 # Find months with highest and lowest cat percentages
-~ code ~
-~ code ~
+share_hi_month = adoption_counts_tbl['cat_pct'].idxmax()
+share_hi = f"{adoption_counts_tbl['cat_pct'].max():.1f}"
+
+share_lo_month = adoption_counts_tbl['cat_pct'].idxmin()
+share_lo = f"{adoption_counts_tbl['cat_pct'].min():.1f}"
 
 # Wording that depends on the outcome of the test
 if p_value >= 0.05:

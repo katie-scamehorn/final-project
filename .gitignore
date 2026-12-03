@@ -170,3 +170,5 @@ $RECYCLE.BIN/
 *.tmp
 *.bak
 *.orig
+
+**/*.quarto_ipynb
